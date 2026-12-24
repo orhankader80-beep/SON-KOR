@@ -1,0 +1,10 @@
+# Oyunu Render'da sürekli açık bir adreste çalıştırır (ücretsiz plan)
+services:
+  - type: web
+    name: son-kor
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python --version
+    startCommand: python sunucu/sunucu.py
+    healthCheckPath: /

@@ -13,6 +13,7 @@ import struct
 import sys
 import time
 import traceback
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from oyun import AZAMI_OYUNCU, Oda  # noqa: E402
@@ -23,22 +24,31 @@ DENEME = os.environ.get("SONKOR_DENEME") == "1"  # yalnızca testler için hile 
 TURLER = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
           ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp",
           ".gltf": "model/gltf+json", ".bin": "application/octet-stream", ".txt": "text/plain; charset=utf-8"}
+SIKISIR = {".html", ".js", ".css", ".svg", ".gltf", ".bin", ".txt"}
 HARFLER = "ABCDEFGHJKLMNPRSTUVYZ"
 AZAMI_ODA, TIK = 30, 1 / 15
 DAVET = ""  # arkadaşlara gönderilecek adres (yerel ağ ya da internet tüneli)
 odalar = {}
+dosyalar = {}  # yol -> (değişme zamanı, etiket, ham, gzip)
 
 
 class Baglanti:
-    def __init__(self, okur, yazar):
+    def __init__(self, okur, yazar, sikistir=False):
         self.okur, self.yazar, self.acik = okur, yazar, True
+        # Ardışık görüntüler birbirine çok benzer: ortak pencereyle trafik yaklaşık sekizde bire iner
+        self.sikici = zlib.compressobj(6, zlib.DEFLATED, -15, 8) if sikistir else None
 
     def cerceve(self, veri, tur=1):
+        if not self.acik:
+            return
+        bayrak = 0x80 | tur
+        if self.sikici and tur == 1:
+            veri = (self.sikici.compress(veri) + self.sikici.flush(zlib.Z_SYNC_FLUSH))[:-4]
+            bayrak |= 0x40
         n = len(veri)
-        bas = bytes([0x80 | tur])
+        bas = bytes([bayrak])
         bas += bytes([n]) if n < 126 else struct.pack("!BH", 126, n) if n < 65536 else struct.pack("!BQ", 127, n)
-        if self.acik:
-            self.yazar.write(bas + veri)
+        self.yazar.write(bas + veri)
 
     def yolla(self, nesne, atlanabilir=False):
         # Yavaş bağlantıda anlık görüntü biriktirme, bir sonraki zaten günceli taşır
@@ -62,6 +72,16 @@ class Baglanti:
                 return None  # istemci mesajları kısa, maskeli ve tek parça olmalı
             maske = await self.okur.readexactly(4)
             veri = bytes(b ^ maske[i & 3] for i, b in enumerate(await self.okur.readexactly(n)))
+            if b0 & 0x40:  # istemci de sıkıştırabilir
+                if not self.sikici:
+                    return None
+                acici = zlib.decompressobj(-15)
+                try:
+                    veri = acici.decompress(veri + b"\x00\x00\xff\xff", 4096)
+                except zlib.error:
+                    return None
+                if acici.unconsumed_tail:
+                    return None
             tur = b0 & 15
             if tur == 8:
                 return None
@@ -208,6 +228,30 @@ async def soket(b):
                 q.yolla({"t": "kurucu", "id": kurucu})
 
 
+def sikistirma_uygun(teklif):
+    """Tarayıcının permessage-deflate önerisi olduğu gibi kabul edilebilir mi?"""
+    for t in teklif.lower().split(","):
+        ad, *ek = [q.strip() for q in t.split(";")]
+        if ad == "permessage-deflate" and not any(e.startswith("server_") for e in ek):
+            return True
+    return False
+
+
+def dosya_oku(dosya, uzanti):
+    st = os.stat(dosya)
+    imza = (st.st_mtime_ns, st.st_size)
+    kayit = dosyalar.get(dosya)
+    if not kayit or kayit[0] != imza:
+        with open(dosya, "rb") as f:
+            ham = f.read()
+        gz = None
+        if uzanti in SIKISIR:
+            z = zlib.compressobj(6, zlib.DEFLATED, 31)
+            gz = z.compress(ham) + z.flush()
+        kayit = dosyalar[dosya] = (imza, '"' + hashlib.sha256(ham).hexdigest()[:20] + '"', ham, gz)
+    return kayit[1:]
+
+
 async def karsila(okur, yazar):
     try:
         istek = (await asyncio.wait_for(okur.readuntil(b"\r\n\r\n"), 15)).decode("latin-1").split("\r\n")
@@ -215,9 +259,11 @@ async def karsila(okur, yazar):
         bas = {k.strip().lower(): v.strip() for k, _, v in (s.partition(":") for s in istek[1:] if ":" in s)}
         if bas.get("upgrade", "").lower() == "websocket" and "sec-websocket-key" in bas:
             anahtar = base64.b64encode(hashlib.sha1((bas["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
-            yazar.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {anahtar}\r\n\r\n".encode())
+            sikistir = sikistirma_uygun(bas.get("sec-websocket-extensions", ""))
+            ek = "Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover\r\n" if sikistir else ""
+            yazar.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {anahtar}\r\n{ek}\r\n".encode())
             yazar.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            b = Baglanti(okur, yazar)
+            b = Baglanti(okur, yazar, sikistir)
             try:
                 await soket(b)
                 await yazar.drain()
@@ -227,13 +273,18 @@ async def karsila(okur, yazar):
         yol = yol.split("?")[0]
         dosya = os.path.realpath(os.path.join(KOK, "index.html" if yol == "/" else yol.lstrip("/")))
         uzanti = os.path.splitext(dosya)[1]
+        ekler = ""
         durum, tur, govde = "404 Not Found", "text/plain; charset=utf-8", "Bulunamadı".encode()
         if yontem in ("GET", "HEAD") and dosya.startswith(KOK + os.sep) and uzanti in TURLER and os.path.isfile(dosya):
-            with open(dosya, "rb") as f:
-                durum, tur, govde = "200 OK", TURLER[uzanti], f.read()
-        kalici = yol.startswith(("/varlik/", "/lib/")) and durum[0] == "2"
+            etiket, govde, gz = dosya_oku(dosya, uzanti)
+            durum, tur, ekler = "200 OK", TURLER[uzanti], f"ETag: {etiket}\r\nVary: Accept-Encoding\r\n"
+            if etiket in bas.get("if-none-match", ""):
+                durum, govde = "304 Not Modified", b""
+            elif gz and "gzip" in bas.get("accept-encoding", ""):
+                govde, ekler = gz, ekler + "Content-Encoding: gzip\r\n"
+        kalici = yol.startswith(("/varlik/", "/lib/")) and durum[0] != "4"
         onbellek = "public, max-age=86400" if kalici else "no-cache"
-        yazar.write(f"HTTP/1.1 {durum}\r\nContent-Type: {tur}\r\nContent-Length: {len(govde)}\r\nCache-Control: {onbellek}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n".encode())
+        yazar.write(f"HTTP/1.1 {durum}\r\nContent-Type: {tur}\r\nContent-Length: {len(govde)}\r\n{ekler}Cache-Control: {onbellek}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n".encode())
         if yontem != "HEAD":
             yazar.write(govde)
         await yazar.drain()

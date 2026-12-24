@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import unittest
+import zlib
 
 KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(KOK, "sunucu"))
@@ -304,6 +305,38 @@ class Ag(unittest.IsolatedAsyncioTestCase):
             y.write(f"GET {yol} HTTP/1.1\r\nHost: x\r\n\r\n".encode()); return await o.read()
         for yol in ("/../sunucu/oyun.py", "/..%2fsunucu/oyun.py", "//etc/passwd", "/js"):
             self.assertIn(b"404", (await al(yol)).split(b"\r\n")[0], yol)
+
+        async def tam(yol, ek=""):
+            o, y = await asyncio.open_connection("127.0.0.1", self.PORT)
+            y.write(f"GET {yol} HTTP/1.1\r\nHost: x\r\n{ek}\r\n".encode()); bas, _, govde = (await o.read()).partition(b"\r\n\r\n"); return bas.decode(), govde
+        ham = open(os.path.join(KOK, "public", "js", "oyun.js"), "rb").read()
+        bas, govde = await tam("/js/oyun.js")
+        self.assertEqual(govde, ham); self.assertNotIn("gzip", bas)
+        bas, govde = await tam("/js/oyun.js", "Accept-Encoding: gzip, br\r\n")
+        self.assertIn("Content-Encoding: gzip", bas); self.assertEqual(zlib.decompress(govde, 31), ham)
+        etiket = next(q.split(": ")[1] for q in bas.split("\r\n") if q.startswith("ETag"))
+        bas, govde = await tam("/js/oyun.js", f"If-None-Match: {etiket}\r\n")
+        self.assertIn("304", bas.split("\r\n")[0]); self.assertEqual(govde, b"")
+
+    async def test_sikistirma(self):
+        async def ac(teklif):
+            o, y = await asyncio.open_connection("127.0.0.1", self.PORT)
+            y.write(f"GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAA\r\nSec-WebSocket-Extensions: {teklif}\r\n\r\n".encode())
+            return o, y, (await o.readuntil(b"\r\n\r\n")).decode()
+        def yolla(y, v):  # sıkışık, maskeli istemci mesajı
+            c = zlib.compressobj(6, zlib.DEFLATED, -15); v = (c.compress(v) + c.flush(zlib.Z_SYNC_FLUSH))[:-4]; k = os.urandom(4)
+            y.write((bytes([0xC1, 0x80 | len(v)]) if len(v) < 126 else struct.pack("!BBH", 0xC1, 0xFE, len(v))) + k + bytes(b ^ k[i & 3] for i, b in enumerate(v)))
+        o, y, bas = await ac("permessage-deflate; client_max_window_bits"); self.assertIn("permessage-deflate", bas)
+        yolla(y, json.dumps({"t": "gir", "ad": "Ece"}).encode()); acici, tel, ham, tur = zlib.decompressobj(-15), 0, 0, set()
+        for _ in range(12):
+            b0, n = await asyncio.wait_for(o.readexactly(2), 4); self.assertEqual(b0, 0xC1)
+            if n == 126: n = struct.unpack("!H", await o.readexactly(2))[0]
+            elif n == 127: n = struct.unpack("!Q", await o.readexactly(8))[0]
+            v = acici.decompress(await o.readexactly(n) + b"\x00\x00\xff\xff"); tel += n; ham += len(v); tur.add(json.loads(v)["t"])
+        self.assertTrue({"w", "s"} <= tur); self.assertLess(tel, ham / 2)
+        yolla(y, b"x" * 3_000_000)  # açılınca dev olan mesaj bağlantıyı kapatır, sunucuyu yormaz
+        await asyncio.wait_for(o.read(), 4)
+        self.assertNotIn("permessage-deflate", (await ac("permessage-deflate; server_max_window_bits=10"))[2])
 
 
 if __name__ == "__main__":

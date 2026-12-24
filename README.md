@@ -9,6 +9,8 @@ python3 oyna.py              # aynı Wi-Fi'daki arkadaşlarla
 python3 oyna.py --internet   # uzaktaki arkadaşlarla
 ```
 
+Sürekli açık bir adres için: [Render'a kur](https://render.com/deploy?repo=https://github.com/orhankader80-beep/SON-KOR). Ücretsiz planda 15 dakika kimse girmezse uyur, sonraki ilk açılış yaklaşık bir dakika sürer.
+
 Python 3 yeterli, ek paket gerekmez. Tuşlar, telefon düğmeleri ve ayarlar: [OYNA.md](OYNA.md)
 
 | Klasör | İçinde |
