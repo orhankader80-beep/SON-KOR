@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#050607"><title>SON KOR</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23ff7a2a' d='M17 2c1 7 8 9 8 17a9 9 0 0 1-18 0c0-5 3-6 4-10 2 2 3 4 3 6 3-3 4-8 3-13z'/></svg>">
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<body class="yukleniyor">
+<canvas id="tuval"></canvas>
+<div id="hud" hidden>
+  <div id="ust"><div id="gece"><b>GECE 1</b><span>/99</span></div><div id="zaman"><i></i></div><div id="faz"></div></div>
+  <div id="pusula"></div>
+  <div id="sol"><div id="sohbetler"></div>
+    <div class="cubuk can"><label>Can</label><i></i></div><div class="cubuk ac"><label>Tokluk</label><i></i></div><div class="cubuk ne"><label>Nefes</label><i></i></div><div class="cubuk pil"><label>Pil</label><i></i></div></div>
+  <div id="sag"><div id="ateskutu"><label>Ateş <b></b></label><div class="cubuk yakit"><i></i></div><div class="cubuk xp"><i></i></div></div><div id="canta"></div></div>
+  <div id="nisan"></div><svg id="halka" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><div id="ipucu"></div><div id="bildirim"></div><div id="yazi"></div>
+  <div id="arkadas"></div>
+  <div id="dokun"><div id="yuru"><i></i></div><div id="d-ust"></div><div id="d-esya"></div></div>
+  <form id="sohbet" hidden><input maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Yaz ve Enter'a bas"></form>
+  <div id="tezgah" hidden><button id="tezgahkapat" class="carpi" type="button" aria-label="Kapat">×</button><h2>Tezgâh</h2><p id="depo"></p><div id="tarifler"></div><small class="fareli">Q ile kapat</small></div>
+</div>
+<div id="perde"></div>
+<section id="lobi">
+  <h1>SON KOR</h1><p class="alt">Dört çocuk ormanda. Ateş sönmesin. 99 gece dayanın.</p>
+  <div id="yukleme"><i></i><span>Orman büyüyor</span></div>
+  <form id="giris" hidden><label>Adın<input id="ad" maxlength="14" autocomplete="off" required></label><div id="renkler" role="radiogroup" aria-label="Mont rengi"></div><label>Oda kodu <em>boş bırakırsan yeni oda açılır</em><input id="oda" maxlength="8" autocomplete="off"></label><button>Ateşe otur</button><p class="hata" role="alert"></p></form>
+  <div id="bekleme" hidden><p>Oda <b id="kod"></b></p><button id="davet" type="button">Davet linkini kopyala</button><ul id="kisiler"></ul><button id="basla" type="button">Geceyi başlat</button><p id="bekle"></p></div>
+  <details id="ayar"><summary>Ayarlar ve tuşlar</summary>
+    <label>Görüntü<select id="kademe"><option value="oto">Otomatik</option><option value="0">Hızlı</option><option value="1">Dengeli</option><option value="2">Yüksek</option><option value="3">Sinematik</option></select></label>
+    <label>Ses<input id="seviye" type="range" min="0" max="1" step=".05"></label><label>Bakış hassasiyeti<input id="fare" type="range" min=".3" max="2.5" step=".1"></label>
+    <label>Korku<select id="korku"><option value="hafif">Hafif: ani korkutma ve çığlık yok</option><option value="tam">Tam: ani korkutma, çığlık, şimşek çakması</option></select></label>
+    <label class="kutu"><input id="mik" type="checkbox"> Mikrofon: gerçekte bağırırsan Kör duyar <em>(ses kaydedilmez, yalnız yükseklik gönderilir)</em></label>
+    <p class="tus parmakli">Sol yarıda parmağını gezdir: yürü. İyice ileri it: koş. Sağ yarıda sürükle: etrafa bak. El düğmesi bir şeye yaklaşınca çıkar, basılı tut. Balta düğmesini tutarken de bakabilirsin.</p>
+    <p class="tus fareli"><kbd>W A S D</kbd> yürü <kbd>Shift</kbd> koş <kbd>C</kbd> çömel <kbd>Boşluk</kbd> zıpla <kbd>Sol tık</kbd> balta <kbd>F</kbd> fener <kbd>E</kbd> basılı tut: topla, besle, kaldır <kbd>Q</kbd> tezgâh <kbd>1</kbd> ye <kbd>2</kbd> sargı <kbd>3</kbd> meşale <kbd>R</kbd> ıslık: "ben gerçeğim" <kbd>T</kbd> yaz <kbd>Esc</kbd> fareyi bırak</p></details>
+</section>
+<section id="dur" hidden><h2>Orman seni bekliyor</h2><p>Oyun durmadı. Devam etmek için tıkla.</p><button id="durayar" type="button">Ayarlar</button></section>
+<section id="menu" hidden><button id="menucarpi" class="carpi" type="button" aria-label="Kapat">×</button><div id="menuic"></div><button id="menukapat" type="button">Oyuna dön</button></section>
+<section id="cevir"><p><b>Telefonu yan çevir</b>Orman yatay ekranda daha geniş görünür.</p><button type="button" onclick="this.parentNode.classList.add('gec')">Böyle oyna</button></section>
+<section id="son" hidden><h1></h1><div id="sonyazi"></div><div id="kartlar"></div><button id="tekrar" type="button" hidden>Yeniden dene</button></section>
+<div id="kopuk" hidden>Bağlantı koptu. Yeniden bağlanılıyor…</div>
+<script type="module" src="js/oyun.js"></script></body></html>
