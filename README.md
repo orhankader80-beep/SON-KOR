@@ -9,7 +9,7 @@ python3 oyna.py              # aynı Wi-Fi'daki arkadaşlarla
 python3 oyna.py --internet   # uzaktaki arkadaşlarla
 ```
 
-Sürekli açık bir adres için: [Render'a kur](https://render.com/deploy?repo=https://github.com/orhankader80-beep/SON-KOR). Ücretsiz planda 15 dakika kimse girmezse uyur, sonraki ilk açılış yaklaşık bir dakika sürer.
+**Hemen oyna: https://son-kor.sonkor-oyun.workers.dev** (kurulum yok, linke tıklayan girer). Bu sürümün dosyaları ve yayınlama adımları: [cloudflare/](cloudflare/OKUBENI.md)
 
 Python 3 yeterli, ek paket gerekmez. Tuşlar, telefon düğmeleri ve ayarlar: [OYNA.md](OYNA.md)
 

@@ -1,0 +1,6 @@
+# hazirla.py bunları ../public ve ../sunucu içinden üretir
+public/
+oda/oyun.py
+oda/dunya.py
+oda/sunucu.py
+.wrangler/
